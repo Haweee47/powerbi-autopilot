@@ -961,3 +961,39 @@ privacy. Twenty minutes to find, and the lesson is small but specific: when a ca
 before suspecting the report.
 
 All five analytical studies are real pages now.
+
+## 2026-12-20 · Looking at the screen while I fix it: a live design loop
+
+Until now every look at a rendered page cost a full open: `render_check.ps1` starts Desktop, refreshes, captures and
+closes, about a minute a report. Too slow to look after every change, so I looked rarely - and things slipped through.
+
+**The Desktop Bridge works, but only one way.** `powerbi-desktop open` launched the old installer build (2.147, the
+one `.pbip` files are associated with), which never connected. Started as the Store build, the Bridge connected at once.
+Then the numbers that changed how I work: after an edit, `reload` took **1.7 s** and kept the loaded data; capturing
+four pages took **8.5 s**. A full regeneration - a new theme, four pages becoming seven - came through one reload.
+The one thing it misses is the model: a measure added since the window opened showed as a broken field. So
+`tools/live.ps1` hashes the TMDL and reopens the report only when it changed.
+
+**The capture needed its own crop.** The Bridge returns the whole canvas pane: filter pane, message bar and all.
+Cropping to the page from the UI tree, I found the page sits flush with the bottom of its host, not centred in it.
+Every capture this repo has committed was **10 px too high**: a strip of canvas above the rail, the bottom 10 px of the
+page gone. `render_report.py` had been aligning the images before comparing them, which is why no comparison ever
+flagged it. The re-render confirmed it on 18 of 22 pilot pages: shift (0, -10), 0.00% otherwise.
+
+**The first round found a real defect in the README gallery.** With seven pages, the deep-dive rail put the Category
+dropdown on top of "Data as of" - published since 0.6.0. The page menu grows 34 px a tab and pushes the slicers down,
+and nothing checked where they end. Now the tabs tighten, 34 px down to 28, until the slicers end 24 px above the date.
+
+**My fix had a bug the next capture showed.** I solved it per page, so Spread (two rail slicers) kept 34 px tabs while
+Bridge (four) got 29 px - the menu would jump when you change pages, which the rubric forbids (G2). The tab height is
+now chosen once for the report, by its most crowded rail, the same rule the top bar already used for tab width. A
+second slip: I first counted the layout's empty dropdown slots as if they were placed, which shrank the fulfillment
+menu for nothing; `check.py` showed its files changing, and that was the clue.
+
+**Two smaller findings.** The matrix pilot had gained a third page without its screenshots being retaken. And
+`render_check.ps1` once reported the fulfillment pilot as not loaded; through `live.ps1` the same build loaded and
+matched pixel for pixel, so the fault is render_check's refresh timing, not the report. Noted, not yet fixed.
+
+The loop is written down as the `design-loop` skill: capture, score the eye-only rubric items, fix at the source
+(spec, theme, layout or generator - never a generated visual.json), capture the touched pages plus one untouched one,
+repeat. Next on its list: the fulfillment "Missed cut-off" card shows `286.069`.

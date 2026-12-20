@@ -6,10 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versions: [S
 ## [Unreleased]
 
 ### Added
+- **A live design loop.** `tools/live.ps1` keeps one report open in Power BI Desktop through the Desktop Bridge: after
+  an edit it reloads the report files (about 2 seconds, the data stays loaded) and saves each page as a 1280x720 PNG,
+  with `-Region` for a 3x zoom. When the model (TMDL) changes it opens the report again, because `reload` misses new
+  measures. The `design-loop` skill runs look → score with the rubric → fix at the source → look again
 - The fifth analytical study, **correlation**, is a Power BI page — as a **pair table**, not the matrix the study drew.
   Pearson r for each of the 15 metric pairs over the stores, strongest |r| first, the figure coloured on a diverging
   scale. A new `지표쌍` table derives the pairs from the single axis table, so adding a metric still means editing one
   list. All five analytical studies are now real pages
+
+### Fixed
+- With seven pages, the deep-dive rail put the Category dropdown on top of "Data as of" (in the README gallery since
+  0.6.0). The page menu now tightens its tabs, 34px down to 28, so the slicers end 24px above the date, with one tab
+  height for the whole report so the menu does not move between pages
+- Desktop captures were cropped 10px too high: a strip of canvas above the page and the page's bottom 10px missing.
+  The page sits flush with the bottom of the canvas host, not centred in it. Pilot screenshots retaken
 
 ### Changed
 - **The correlation matrix was abandoned on purpose.** The DAX was right — XMLA returned a symmetric 30-row result

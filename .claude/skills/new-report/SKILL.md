@@ -90,6 +90,7 @@ The generator then stops before writing if a field doesn't exist. Fix the spec, 
 
 If Power BI Desktop is available, capture every page before calling it done:
 `powershell -ExecutionPolicy Bypass -File tools\render_check.ps1 -Dir examples\<Name>` opens it in the Store Desktop, refreshes and saves each page to `out/render/`.
+To polish it page by page, hand over to the `design-loop` skill (`tools/live.ps1` keeps Desktop open and recaptures in seconds).
 Build with `--local-data` when the report uses the bundled sample model, or Desktop finds no data. **Validation passing does not mean the screen is right** — this repo has had reports that validated with 0 errors and rendered blank.
 
 ## 5. Report back

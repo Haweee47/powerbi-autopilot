@@ -45,6 +45,7 @@ and Microsoft's validator (`npm install -g @microsoft/powerbi-report-authoring-c
 ```bash
 python tools/check.py                                            # what CI runs: regenerate, build 24 reports, validate
 powershell -ExecutionPolicy Bypass -File tools\render_check.ps1  # Windows: open every pilot in Desktop, capture, compare
+powershell -ExecutionPolicy Bypass -File tools\live.ps1 -Dir out\<folder>  # keep one report open, capture after each edit
 ```
 
 Before opening a pull request:

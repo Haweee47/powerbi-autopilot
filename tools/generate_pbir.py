@@ -789,6 +789,26 @@ def main() -> None:
 
     # top bar: tabs keep one width across the report (the narrowest page decides), so they don't jump between pages
     bar_nav_w = min((pack_bar(layouts[p["layout"]]["regions"], used_slicers(p))[1] for p in spec["pages"]), default=0)         if frame == "top" else 0
+    def rail_row(page: dict) -> int:
+        """Tab height that keeps this page's rail slicers 24px above the rail foot (the data date): 34px, down to 28."""
+        regs = layouts[page["layout"]]["regions"]
+        nav = next((r for r in regs if r["role"] == "pageNavigator"), None)
+        if not nav:
+            return 34
+        used = used_slicers(page)
+        below = [r for r in regs if r.get("zone") == "rail" and nav["y"] < r["y"] < 600 and r["id"] in used]
+        foot = min((r["y"] for r in regs if r.get("zone") == "rail" and r["y"] >= 600), default=720)
+        stack = max((r["y"] + r["height"] for r in below), default=nav["y"] + nav["height"])
+        for row in (34, 32, 30, 28):
+            if stack + -(-row * x.visible_pages // 8) * 8 - nav["height"] + 24 <= foot:
+                return row
+        print(f"! {x.visible_pages} pages do not fit the rail above the data date on {page['layout']}: "
+              f"hide a page or drop a rail slicer.")
+        return 28
+
+    # rail: one tab height across the report (the most crowded rail decides), so the tabs don't move between pages.
+    # Seven pages once put the last dropdown on top of "Data as of" (seen in a live capture, 2026-12-20).
+    nav_row = min((rail_row(p) for p in spec["pages"]), default=34) if frame == "rail" and x.visible_pages > 4 else 34
     for page in spec["pages"]:
         lay = layouts[page["layout"]]
         page_key = page.get("id") or page["layout"]  # 같은 레이아웃을 두 번 쓰면 id로 구분
@@ -807,7 +827,7 @@ def main() -> None:
         elif x.visible_pages > 4:  # rail: a taller page selector, and the slicers under it move down
             nav = next((r for r in lay["regions"] if r["role"] == "pageNavigator"), None)
             if nav:
-                grow = -(-34 * x.visible_pages // 8) * 8 - nav["height"]
+                grow = -(-nav_row * x.visible_pages // 8) * 8 - nav["height"]
                 regions = {k: ({**r, "height": r["height"] + grow} if r is nav or r["id"] == nav["id"] else
                                {**r, "y": r["y"] + grow} if r.get("zone") == "rail" and nav["y"] < r["y"] < 600 else r)
                            for k, r in regions.items()}

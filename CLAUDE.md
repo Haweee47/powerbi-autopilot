@@ -22,7 +22,7 @@
 | 항목 | 내용 |
 |---|---|
 | OS / 에디터 | Windows 10 Pro, VS Code + Claude Code |
-| Power BI Desktop | Store판 2.157.1354.0 (자동 업데이트) + 설치 관리자판 2.147.1085.0 (`.pbip` 더블클릭은 이쪽이 열린다). 캡처는 반드시 Store판(`PBIDesktopStore.exe`)으로. 파일럿 최소 버전 2.157 (#1) |
+| Power BI Desktop | Store판 2.157.1354.0 (자동 업데이트) + 설치 관리자판 2.147.1085.0 (`.pbip` 더블클릭은 이쪽이 열린다). 캡처는 반드시 Store판(`PBIDesktopStore.exe`)으로. 파일럿 최소 버전 2.157 (#1). Desktop Bridge도 Store판에서만 연결된다 (`powerbi-desktop open`은 설치판을 열어 연결되지 않으니 `tools/live.ps1`로 연다) |
 | Python / Node.js | 3.11.9 / 24.19.0 (포터블 설치) |
 | git / gh | 2.47.1 / 2.98.0 |
 | MCP | Power BI Modeling MCP, Notion MCP (`.mcp.json`) |
@@ -96,7 +96,7 @@
 | 3 | 디자인: 원칙 → HTML 시안 → 채점 | `design-system/` |
 | 4 | 리포트 작성: 테마 적용, 페이지·비주얼 (PBIR) | `*.Report/` |
 | 5 | 검증: 구조 검증 + 전 페이지 스크린샷 | `screenshots/` |
-| 6 | 디자인 리뷰 루프: 채점표로 평가 → 수정 → 5단계 반복 | 리뷰 기록 |
+| 6 | 디자인 리뷰 루프 (`design-loop` 스킬): `tools/live.ps1`로 Desktop을 열어 둔 채 캡처 → 채점표로 평가 → 원본 수정 → 다시 캡처 | 리뷰 기록 |
 | 7 | 정리: 진행 기록, README, 커밋·push, 노션 일지 | 갤러리 항목 |
 
 **작업 규칙**
@@ -132,6 +132,7 @@ powerbi-autopilot/
 ├── tools/                     # 생성기, new_model(CSV·엑셀·ODBC → 모델), new_report, 테마·레이아웃 빌드, 공유 이미지, 토큰 측정
 ├── .claude/skills/new-report/ # 새 리포트: 용도·테마·언어를 묻고 파일럿으로 시작
 ├── .claude/skills/triage-feedback/ # GitHub 이슈 분류 → feedback-log → 결정·수정
+├── .claude/skills/design-loop/ # Desktop을 열어 둔 채 캡처 → 채점 → 수정 → 다시 캡처
 ├── .github/                   # 이슈 양식 4종, PR 양식, workflows/check.yml (CI = tools/check.py)
 ├── quickstart.cmd             # 더블클릭 시작 (tools/quickstart.py → out/, git 무시)
 ├── CONTRIBUTING.md · CHANGELOG.md
@@ -201,4 +202,5 @@ powerbi-autopilot/
 - [x] 다른 모델로 "내 데이터" 흐름 끝까지 → 예제 05 (모델 대응표, 영어 금액 단위 자동, 2026-09-15)
 - [x] 모델이 없는 데이터에서 시작: CSV 폴더·엑셀·ODBC → 시맨틱 모델 (`tools/new_model.py`, 예제 07). CSV·엑셀은 Desktop 확인, 실제 DB 서버 새로 고침은 계정 필요 (2026-09-19)
 - [x] 한국어 금액 단위도 데이터 크기에 맞게 (만·억 자동, 2026-09-15). 나머지 파일럿 3종도 내 모델로 (`--reuse-map`), 요인 분해 트리 값 순 정렬
+- [x] 화면을 보며 고치는 루프: `tools/live.ps1`(Desktop Bridge로 열어 둔 채 리로드·캡처·확대) + `design-loop` 스킬. 첫 라운드에서 레일 겹침과 캡처 10px 어긋남을 찾아 고침 (2026-12-20)
 - [ ] 새 세션에서 실제 토큰 측정, 에이전트가 visual.json을 직접 쓰는 방식과 비교 (예제 01·02)

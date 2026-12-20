@@ -30,56 +30,8 @@ param(
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $outRoot = Join-Path $repo "out\render"
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class RenderCap {
-  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
-  public delegate bool EnumProc(IntPtr h, IntPtr l);
-  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
-  // Visible pop-up windows of a process (sign-in and error dialogs are separate WinForms windows)
-  public static int PopupCount(uint target) {
-    int n = 0;
-    EnumWindows((h, l) => { uint pid; GetWindowThreadProcessId(h, out pid);
-      if (pid == target && IsWindowVisible(h)) { var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
-        if (c.ToString().Contains(".20008.")) n++; }
-      return true; }, IntPtr.Zero);
-    return n; }
-}
-'@
-$AE = [System.Windows.Automation.AutomationElement]
-$CT = [System.Windows.Automation.ControlType]
+. (Join-Path $PSScriptRoot "desktop_ui.ps1")   # Find-Type, Get-PageHost, Get-DesktopExe, Clear-LoadBars, Get-FitRect
 $failed = @()   # reports that never opened or never loaded their data
-
-function Find-Type($el, $type) {
-  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $type)
-  @($el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond))
-}
-function Invoke-Element($el) {
-  $p = $null
-  if ($el.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select(); return }
-  if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke() }
-}
-function Get-PageHost($win) {   # the report canvas: class names are the same in every display language
-  Find-Type $win $CT::Group | Where-Object { $_.Current.ClassName -match 'visualContainerHost' } | Select-Object -First 1
-}
-function Get-DesktopExe {
-  $store = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\PBIDesktopStore.exe"
-  if (Test-Path $store) { return $store }
-  $msi = Join-Path $env:ProgramFiles "Microsoft Power BI Desktop\bin\PBIDesktop.exe"
-  if (Test-Path $msi) {
-    Write-Warning "Microsoft Store Desktop not found; using installer version $((Get-Item $msi).VersionInfo.FileVersion). Versions older than 2.157 cut off labels (#1)."
-    return $msi
-  }
-  throw "Power BI Desktop was not found. Install it from the Microsoft Store."
-}
 
 function Save-Page($proc, $file) {
   $h = $proc.MainWindowHandle
@@ -91,8 +43,8 @@ function Save-Page($proc, $file) {
   $hdc = $g.GetHdc(); [RenderCap]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc); $g.Dispose()
   # "Fit to page" centres the 16:9 page inside the canvas host
   $b = (Get-PageHost ($AE::FromHandle($h))).Current.BoundingRectangle
-  $pw = [Math]::Min($b.Width, $b.Height * 16 / 9); $ph = $pw * 9 / 16
-  $src = New-Object System.Drawing.Rectangle ([int]($b.X + ($b.Width - $pw) / 2 - $r.L)), ([int]($b.Y + ($b.Height - $ph) / 2 - $r.T)), ([int]$pw), ([int]$ph)
+  $f = Get-FitRect $b (16 / 9)
+  $src = New-Object System.Drawing.Rectangle ([int]($f.X - $r.L)), ([int]($f.Y - $r.T)), ([int]$f.W), ([int]$f.H)
   $page = New-Object System.Drawing.Bitmap 1280, 720
   $g = [System.Drawing.Graphics]::FromImage($page)
   $g.InterpolationMode = 'HighQualityBicubic'
@@ -128,22 +80,8 @@ function Test-Report($exe, $dir) {
     return
   }
 
-  # First open has no data yet: the yellow bar's first button refreshes (class 'action-button' in every language).
-  # Sometimes a second bar follows ("pending changes" → Apply changes), and pages captured under it are empty, so click
-  # each bar in turn and fail the report if one is still there.
   Start-Sleep -Seconds 5
-  for ($round = 0; $round -lt 3; $round++) {
-    $refresh = Find-Type $win $CT::Button | Where-Object { $_.Current.ClassName -match '^action-button' } | Select-Object -First 1
-    if (-not $refresh) { break }
-    $label = $refresh.Current.Name
-    Invoke-Element $refresh
-    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    do { Start-Sleep -Seconds 3
-      $still = Find-Type $win $CT::Button | Where-Object { $_.Current.ClassName -match '^action-button' -and $_.Current.Name -eq $label }
-    } while ($still -and (Get-Date) -lt $deadline)
-    Start-Sleep -Seconds 15
-  }
-  if (Find-Type $win $CT::Button | Where-Object { $_.Current.ClassName -match '^action-button' }) {
+  if ((Clear-LoadBars $win $TimeoutSeconds) -gt 0) {
     # The load dialog is one pop-up; a second one is usually a data source asking how to sign in (ODBC, databases)
     $hint = if ([RenderCap]::PopupCount([uint32]$proc.Id) -gt 1) { " A dialog is open, likely a data source asking how to sign in: open the report once, choose the sign-in method (Desktop remembers it), then run this again." } else { "" }
     Write-Warning "$name still shows a refresh or apply-changes bar: its pages may be empty.$hint"
